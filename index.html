@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Next‑Gen Countdown — Scroll to Redirect</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;600;800&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+  <style>
+    :root{
+      --bg:#060819;
+      --card: rgba(255,255,255,0.03);
+      --glass: rgba(255,255,255,0.04);
+      --muted: rgba(255,255,255,0.6);
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%;width:100%;margin:0;font-family:Inter,system-ui,Segoe UI,Roboto,Arial;background:var(--bg);color:#fff}
+
+    /* Fullscreen scroll container */
+    .viewport{height:100vh;overflow:auto;scroll-snap-type:y mandatory}
+    section{height:100vh;scroll-snap-align:start;display:grid;place-items:center}
+
+    /* Canvas background */
+    canvas.bg{position:fixed;inset:0;width:100%;height:100%;z-index:0}
+
+    /* Card */
+    .card{position:relative;z-index:2;max-width:980px;width:92%;padding:32px;border-radius:20px;background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));box-shadow:0 10px 40px rgba(3,6,14,0.7);backdrop-filter:blur(8px)}
+    .top{display:flex;justify-content:space-between;align-items:center;gap:18px}
+    .title{font-weight:800;font-size:20px}
+    .meta{font-size:13px;color:var(--muted)}
+
+    /* Countdown */
+    .count-wrap{display:flex;gap:20px;align-items:center;margin-top:18px}
+    .ring{width:160px;height:160px;position:relative}
+    .ring svg{width:100%;height:100%;display:block}
+    .num{position:absolute;inset:0;display:grid;place-items:center;font-size:54px;font-weight:800;font-family:'JetBrains Mono',monospace}
+    .label{font-size:13px;color:var(--muted);text-align:center;margin-top:8px}
+
+    /* Controls */
+    .controls{display:flex;gap:10px;align-items:center}
+    .btn{padding:10px 14px;border-radius:999px;border:1px solid rgba(255,255,255,0.04);background:transparent;color:inherit;cursor:pointer;font-weight:700}
+    .ghost{opacity:0.9;background:var(--card)}
+
+    /* scroll indicator */
+    .scroll-hint{display:flex;align-items:center;gap:10px;margin-top:14px;opacity:0;transform:translateY(6px);transition:opacity .45s,transform .45s}
+    .scroll-hint.show{opacity:1;transform:none}
+    .chev{width:40px;height:40px;border-radius:10px;border:1px solid rgba(255,255,255,0.06);display:grid;place-items:center}
+
+    /* Second screen */
+    .second{background:linear-gradient(180deg,#071126 0%, #041021 80%)}
+    .second .card{padding:48px;text-align:center}
+
+    /* small */
+    @media (max-width:720px){.num{font-size:38px}.ring{width:120px;height:120px}}
+
+    /* Reduced motion */
+    @media (prefers-reduced-motion: reduce){*{animation:none!important;transition:none!important}}
+
+    /* decorative text effect */
+    .glow{background:linear-gradient(90deg,#ff7a18,#af002d,#319197);-webkit-background-clip:text;background-clip:text;color:transparent}
+
+  </style>
+</head>
+<body>
+
+<canvas class="bg" id="bgCanvas" aria-hidden="true"></canvas>
+
+<div class="viewport" id="viewport">
+  <section aria-labelledby="heading1">
+    <div class="card" role="region" aria-live="polite">
+      <div class="top">
+        <div>
+          <div class="title">Next‑Gen Initialization <span class="glow">•</span></div>
+          <div class="meta">Secure, tactile, and a little mischievous — hold on for the reveal</div>
+        </div>
+        <div class="controls">
+          <button id="soundToggle" class="btn">🔊 Sound</button>
+          <button id="skip" class="btn ghost">Skip</button>
+        </div>
+      </div>
+
+      <div class="count-wrap">
+        <div class="ring" aria-hidden>
+          <svg viewBox="0 0 120 120">
+            <defs>
+              <linearGradient id="g1" x1="0" x2="1">
+                <stop offset="0%" stop-color="#ff7a18"/>
+                <stop offset="50%" stop-color="#af002d"/>
+                <stop offset="100%" stop-color="#319197"/>
+              </linearGradient>
+            </defs>
+            <path id="track" d="M60 10
+              a50 50 0 1 1 0 100
+              a50 50 0 1 1 0 -100" fill="none" stroke="rgba(255,255,255,0.04)" stroke-width="6"/>
+            <path id="progress" d="M60 10
+              a50 50 0 1 1 0 100
+              a50 50 0 1 1 0 -100" fill="none" stroke="url(#g1)" stroke-width="6" stroke-linecap="round" stroke-dasharray="314" stroke-dashoffset="314"/>
+          </svg>
+          <div class="num" id="num">5</div>
+        </div>
+
+        <div style="flex:1">
+          <div style="font-weight:800;font-size:16px">Countdown to launch</div>
+          <div class="label">Once the timer completes, scroll down or swipe to continue</div>
+
+          <div class="scroll-hint" id="hint">
+            <div class="chev">▾</div>
+            <div style="text-align:left">
+              <div class="meta">Scroll down</div>
+              <div style="font-size:12px;color:var(--muted)">Tip: press Space or ArrowDown</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div style="margin-top:18px;display:flex;gap:10px;align-items:center">
+        <div style="font-size:13px;color:var(--muted)">Progress:</div>
+        <div style="flex:1;height:8px;background:rgba(255,255,255,0.03);border-radius:999px;overflow:hidden">
+          <div id="bar" style="height:100%;width:0%;border-radius:999px;background:linear-gradient(90deg,#ff7a18,#319197);"></div>
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+  <section class="second" aria-labelledby="heading2">
+    <div class="card">
+      <h2 id="heading2" style="margin:0 0 8px;font-size:26px">Ready when you are</h2>
+      <p class="meta">We detected your scroll — preparing to open content. You can also press the button below.</p>
+      <div style="margin-top:20px;display:flex;gap:12px;justify-content:center">
+        <button id="openBtn" class="btn ghost">Open now</button>
+        <button id="openNew" class="btn">Open in new tab</button>
+      </div>
+    </div>
+  </section>
+</div>
+
+<script>
+  // --- Background particles on canvas (simple, performant) ---
+  const canvas = document.getElementById('bgCanvas');
+  const ctx = canvas.getContext('2d');
+  let W = canvas.width = innerWidth;
+  let H = canvas.height = innerHeight;
+  const particles = [];
+  const N = Math.min(120, Math.floor(W/10));
+  for(let i=0;i<N;i++) particles.push({x:Math.random()*W,y:Math.random()*H,vx:(Math.random()-0.5)*0.3,vy:(Math.random()-0.5)*0.3,r:1+Math.random()*2,alpha:0.1+Math.random()*0.6});
+  function resize(){W=canvas.width=innerWidth;H=canvas.height=innerHeight}
+  addEventListener('resize',resize);
+  function renderBg(){ctx.clearRect(0,0,W,H);
+    // subtle gradient
+    const g = ctx.createLinearGradient(0,0,W,H);g.addColorStop(0,'rgba(10,14,23,0.6)');g.addColorStop(1,'rgba(6,8,16,0.85)');ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+    // connections
+    for(let i=0;i<N;i++){
+      const p=particles[i];p.x+=p.vx;p.y+=p.vy;
+      if(p.x<0) p.x=W; if(p.x>W) p.x=0; if(p.y<0) p.y=H; if(p.y>H) p.y=0;
+      ctx.beginPath();ctx.fillStyle=`rgba(255,255,255,${p.alpha*0.15})`;ctx.arc(p.x,p.y,p.r,0,Math.PI*2);ctx.fill();
+      for(let j=i+1;j<N;j++){const q=particles[j];const dx=p.x-q.x,dy=p.y-q.y;const d=dx*dx+dy*dy; if(d<12000){ctx.beginPath();ctx.moveTo(p.x,p.y);ctx.lineTo(q.x,q.y);ctx.strokeStyle='rgba(255,255,255,'+ (0.02 + (12000-d)/12000*0.05) +')';ctx.lineWidth=0.5;ctx.stroke();}}
+    }
+    requestAnimationFrame(renderBg);
+  }
+  renderBg();
+
+  // --- Countdown logic ---
+  const total = 5; let t = total; const num = document.getElementById('num'); const progress = document.getElementById('progress'); const bar = document.getElementById('bar'); const hint = document.getElementById('hint'); const viewport = document.getElementById('viewport');
+  const circumference = 314; // approx 2*pi*50
+  let finished = false;
+
+  // audio tick
+  let audioOn = true; const tick = new Audio(); // tiny beep using dataURI (short sine wave)
+  tick.src = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA="; // silent fallback
+
+  function setProgress(n){const pct = (total - n)/total; progress.style.strokeDashoffset = Math.max(0, circumference*(1-pct)); bar.style.width = Math.min(100, Math.round(pct*100))+'%';}
+  setProgress(t);
+
+  const interval = setInterval(()=>{
+    t -= 1;
+    if(audioOn) try{tick.currentTime=0; tick.play().catch(()=>{});}catch(e){}
+    if(t<=0){clearInterval(interval); num.textContent='0'; setProgress(0); finished=true; hint.classList.add('show'); // enable scrolling
+      // allow body scroll by removing overflow hidden
+      document.body.style.overflow='';
+    } else {num.textContent=t; setProgress(t);} },1000);
+
+  // Prevent scroll until countdown finishes
+  document.body.style.overflow='hidden';
+
+  // controls
+  document.getElementById('soundToggle').addEventListener('click',()=>{audioOn=!audioOn;document.getElementById('soundToggle').textContent= audioOn? '🔊 Sound' : '🔇 Mute';});
+  document.getElementById('skip').addEventListener('click',()=>{clearInterval(interval);t=0;num.textContent='0';setProgress(0);finished=true;hint.classList.add('show');document.body.style.overflow='';});
+
+  // redirect helper
+  let redirected=false;
+  function redirect(openInNew=false){ if(redirected) return; redirected=true; const url='https://www.youtube.com/watch?v=dQw4w9WgXcQ'; if(openInNew){window.open(url,'_blank');} else {window.location.href=url;} }
+
+  // user interactions to trigger redirect
+  function onScrollAttempt(e){ if(!finished) return; // ignore until finished
+    // Detect downward wheel, arrow keys, space, touch
+    if(e.type==='wheel'){ if(e.deltaY>0) redirect(); }
+    else if(e.type==='touchstart' || e.type==='touchmove'){ redirect(); }
+    else if(e.type==='keydown'){ const k=e.code; if(['ArrowDown','PageDown','Space'].includes(k)) redirect(); }
+  }
+  addEventListener('wheel', onScrollAttempt, {passive:true}); addEventListener('touchstart', onScrollAttempt, {passive:true}); addEventListener('touchmove', onScrollAttempt, {passive:true}); addEventListener('keydown', onScrollAttempt);
+
+  // buttons on second screen
+  document.getElementById('openBtn').addEventListener('click',()=>redirect(false));
+  document.getElementById('openNew').addEventListener('click',()=>redirect(true));
+
+  // If user actually scrolls the viewport to second section, open as extra guard
+  const second = viewport.querySelector('.second');
+  const io = new IntersectionObserver((entries)=>{ for(const e of entries){ if(e.isIntersecting && finished){ redirect(); } } },{threshold:0.6});
+  io.observe(second);
+
+  // Accessibility: announce updates
+  const live = document.createElement('div'); live.setAttribute('aria-live','polite'); live.style.position='absolute'; live.style.left='-9999px';document.body.appendChild(live);
+  const announceInterval = setInterval(()=>{ live.textContent = finished ? 'Ready — scroll to continue' : (t>0 ? `Countdown ${t}` : `Ready`); if(redirected) clearInterval(announceInterval); },900);
+
+  // small trick: allow device vibration when redirecting (if supported)
+  function tryVibrate(){ if(navigator.vibrate) navigator.vibrate([20,30,20]); }
+  // override redirect to vibrate then redirect
+  const oldRedirect = redirect; redirect = function(openInNew){ tryVibrate(); oldRedirect(openInNew); };
+
+  // Konami-style secret: press I D G A F to auto-redirect
+  let seq=''; window.addEventListener('keydown', e=>{ seq = (seq+e.key).slice(-6); if(seq.toLowerCase().endsWith('idgaf')) redirect(); });
+
+  // tiny UX: if user is on mobile and tries to pull, trigger
+  let lastY=null; window.addEventListener('touchstart', (e)=>{ lastY = e.touches[0].clientY; });
+  window.addEventListener('touchend', (e)=>{ lastY=null; });
+  window.addEventListener('touchmove', (e)=>{ if(!finished) return; const y = e.touches[0].clientY; if(lastY!==null && (lastY - y)>20) redirect(); });
+
+</script>
+
+</body>
+</html>
+ 
